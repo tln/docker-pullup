@@ -62,6 +62,24 @@ into a docker CLI config, so `docker service update --with-registry-auth` hands
 the key to swarm nodes. `PULLUP_GCR_HOSTS` (default `gcr.io`) lists the registry
 hosts it covers, separated by spaces or commas.
 
+## Google Pub/Sub
+
+Set `PULLUP_PUBSUB=yes` to roll images announced on Pub/Sub. Pullup reads two
+message kinds, telling them apart by payload:
+
+- Cloud Build notifications (`cloud-builds` topic): each image of a successful
+  build is rolled.
+- Registry push notifications (the `gcr` topic of Artifact Registry or
+  Container Registry): each tagged `INSERT` is rolled, whatever pushed it
+  (a build, `docker push`, `docker buildx imagetools create`).
+
+`PULLUP_PUBSUB_SUBSCRIPTION` (default `docker-pullup`) lists subscriptions,
+separated by spaces or commas. If the first one is missing it is created on
+`PULLUP_PUBSUB_TOPIC` (default `cloud-builds`) unless
+`PULLUP_PUBSUB_AUTOSUBSCRIBE=no`; the others must already exist. A service
+already on (or already rolling to) the pushed digest is skipped, so an image
+announced on both topics rolls once.
+
 ## Deploy events (OpenTelemetry)
 
 When `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`) is

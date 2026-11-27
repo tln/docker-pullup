@@ -20,9 +20,11 @@ Pub/Sub message says a new image was pushed.
 - `emitter` events: `start`, `stop`, `push` ({tag, digest}), `updating`,
   `update`, `updateErr`, `serviceFound`, `build_<status>`.
   `emitter-listen-all.js` re-emits everything as `*` (used by `slack.js`).
-- `hook.js` (registry webhook) and `pubsub.js` (Cloud Build) produce `push`;
-  `pullup.js` consumes it: swarm services via `docker service update`, plain
-  containers via `pullup-container.js`.
+- `hook.js` (registry webhook) and `pubsub.js` (Cloud Build or registry `gcr`
+  topic messages, one or more subscriptions) produce `push`; `pullup.js`
+  consumes it: swarm services via `docker service update` (skipped when the
+  service is already on or rolling to that digest), plain containers via
+  `pullup-container.js`.
 - `otel.js` sends one OTLP/HTTP log record per finished service update
   (`update`/`updateErr`) when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 - `docker-scanner.js` discovers services labelled `docker-pullup` and
@@ -43,6 +45,7 @@ Pub/Sub message says a new image was pushed.
 
 ## Tests
 
-- `npm test` runs jest. `otel.spec.js` is a plain unit test. The other specs
+- `npm test` runs jest. `otel.spec.js`, `pubsub.spec.js` and `pullup-dedupe.spec.js` are plain
+  unit tests. The other specs
   are docker integration tests (need a local docker, registry on
   `localhost:5000`, and swarm for `swarm.spec.js`).

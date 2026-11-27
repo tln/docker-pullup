@@ -7,12 +7,21 @@ module.exports = function ({emitter, state, docker}) {
     emitter.on('push', pullupContainerOrService);
     emitter.on('updateErr', ({pinnedTag, err}) => console.error('updateErr:', pinnedTag, err));
 
+    // service ID -> digest an update in progress is rolling to. The same push
+    // can arrive twice (Cloud Build and registry topics); roll once.
+    state.updatingTo = state.updatingTo || {};
+
     function pullupContainerOrService(event) {
         var {tag} = event;
         var services = Object.values(state.servicesByTag[tag] || {});
         console.log('pullupContainerOrService:', tag, services.map(s => s.Spec.Name));
         if (services.length) {
             for (let service of services) {
+                let current = state.updatingTo[service.ID] || service.repoSha;
+                if (event.digest && current === event.digest) {
+                    console.log('Service already at digest:', service.Spec.Name, event.digest);
+                    continue;
+                }
                 pullUpService(event, service);
             }
         } else {
@@ -21,6 +30,7 @@ module.exports = function ({emitter, state, docker}) {
     }
 
     async function pullUpService(event, {ID, Spec: {Name, TaskTemplate}}) {
+        state.updatingTo[ID] = event.digest;
         console.log('pullUpService!', Name, event);
         const pinnedTag = event.tag + '@' + event.digest;
         const started = Date.now();
@@ -38,6 +48,7 @@ module.exports = function ({emitter, state, docker}) {
             eventInfo.result = updating ? await updateResult(ID, 'failed') : 'failed';
         }
         if (eventInfo.result !== 'ok' && !eventInfo.err) eventInfo.err = new Error('update rolled back');
+        if (state.updatingTo[ID] === event.digest) delete state.updatingTo[ID];
         eventInfo.durationMs = Date.now() - started;
         emitter.emit(eventInfo.err ? 'updateErr' : 'update', eventInfo);
     }
